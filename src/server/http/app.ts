@@ -21,7 +21,7 @@ const CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inl
 const SAFE = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 export async function buildApp() {
-  const app = Fastify({ logger: false, bodyLimit: 1_000_000, trustProxy: config.trustProxy || false });
+  const app = Fastify({ logger: false, bodyLimit: 1_000_000, trustProxy: config.trustProxy ? (_address: string, hop: number) => hop < config.trustProxy : false });
   await app.register(cookie, { secret: Buffer.from(hkdfSync('sha256', config.masterKey, 'customer-surveys', 'cookies', 32)).toString('hex') });
   await app.register(formbody);
   await app.register(rateLimit, { max: 600, timeWindow: '1 minute' });
@@ -58,7 +58,7 @@ export async function buildApp() {
   authRoutes(app); publicRoutes(app); staffRoutes(app);
 
   if (existsSync(dist)) {
-    await app.register(fastifyStatic, { root: dist, index: false, wildcard: false, setHeaders: (res, path) => { res.setHeader('cache-control', path.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache'); } });
+    await app.register(fastifyStatic, { root: dist, index: false, wildcard: false, setHeaders: (res: any, path: string) => { res.header('cache-control', path.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache'); } });
     const page = (file: string) => async (_req: any, reply: any) => reply.sendFile(file);
     app.get('/s/:token', page('survey.html'));
     app.get('/u/:token', page('survey.html'));

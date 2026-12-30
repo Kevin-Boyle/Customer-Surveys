@@ -24,7 +24,7 @@ import { CHECKS } from './checks.ts';
 const wide = (req: FastifyRequest) => { if (!['administrator', 'campaign_owner'].includes(req.user.role)) throw new UserError('Your role cannot do this.', 403); };
 const admin = (req: FastifyRequest) => { if (req.user.role !== 'administrator') throw new UserError('Only an administrator can do this.', 403); };
 const me = (req: FastifyRequest) => ({ kind: 'staff' as const, id: req.user.id });
-const found = <T>(x: T | undefined): T => { if (x === undefined) throw new UserError('This does not exist, or you do not have access to it.', 404); return x; };
+const found = (x: any): any => { if (x === undefined) throw new UserError('This does not exist, or you do not have access to it.', 404); return x; };
 const Id = z.object({ id: z.uuid() });
 const idOf = (req: FastifyRequest) => Id.parse(req.params).id;
 
