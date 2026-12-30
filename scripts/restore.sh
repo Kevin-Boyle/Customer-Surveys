@@ -11,7 +11,15 @@ do $$ declare r text; begin
   end loop;
 end $$;
 SQL
-pg_restore --no-owner --exit-on-error --single-transaction --dbname "$1" "$2"
+# Newer Postgres tools write a setting that Postgres 16 does not know. Remove that line from the start of the script.
+# The script goes to a private file first, so a backup that cannot be read stops here and changes nothing.
+umask 077
+sql=$(mktemp)
+trap 'rm -f "$sql"' EXIT
+pg_restore --no-owner --file "$sql" "$2"
+sed -i.old '1,60{/^SET transaction_timeout = 0;$/d;}' "$sql"
+rm -f "$sql.old"
+psql "$1" -qX --single-transaction -v ON_ERROR_STOP=1 -o /dev/null -f "$sql"
 cd "$(dirname "$0")/.."
 OWNER_DATABASE_URL="$1" node src/server/migrate.ts
 node src/server/after-restore.ts "$(cat "$2.time")"

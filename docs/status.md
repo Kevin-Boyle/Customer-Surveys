@@ -25,8 +25,8 @@ The tool is not ready for real customers until phase 5 is complete.
 | Does Salesforce data with faults cause harm? | Two accounts with one name, several contracts, missing dates, a record that disappears, an expired sign-in | Read correctly. Faults are on the list to fix |
 | Does sign-on refuse bad attempts? | A stand-in sign-on service with a wrong state, an old nonce, an unconfirmed address and a stranger | Refused |
 | Can people with disabilities use it? | axe checks for WCAG 2.2 A and AA on 25 staff pages at desktop and phone size, on the survey and on the opt-out page. One approval by keyboard only | Pass. A program finds only part of the problems, and nobody has tested with a screen reader |
-| Does the demo start with one command? | The container setup started on this computer in 15 seconds after the build | Pass. The build used local proxy settings, so try it once on a clean computer |
-| Does a backup restore? | `test/restore.test.ts` | All records came back, and messages that may have left are marked. The demo data restores in seconds. That says nothing about a large database |
+| Does the demo start with one command? | The container setup started on this computer in 15 seconds after the build | Pass. It also builds and starts on a clean GitHub machine, where the browser tests pass |
+| Does a backup restore? | `test/restore.test.ts` | All records came back, and messages that may have left are marked. It works with the version 16 and version 18 Postgres tools. The demo data restores in seconds. That says nothing about a large database |
 | Is the AWS template valid? | `cfn-lint` for two regions | No findings. It was never installed |
 
 ## Choices made during the build
