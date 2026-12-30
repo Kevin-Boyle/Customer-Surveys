@@ -175,10 +175,12 @@ describe('sending and answering', () => {
   });
   test('an opt-out stops the messages in every campaign', async () => {
     const i = await invite(4, 'user');
+    // The person can have a second message from before the opt-out. Only a later message is a fault.
+    const before = now();
     await R.optOut(await R.findUnsubscribe(unsubscribeToken(i.id)), 'mail_program');
     await R.optOut(i.id, 'mail_program');
     await days(8);
-    expect((await one(`select count(*) as n from send where invitation_id=$1 and status in ('scheduled') or (invitation_id=$1 and step=2 and status='sent')`, [i.id])).n).toBe(0);
+    expect((await one(`select count(*) as n from send where invitation_id=$1 and (status='scheduled' or sent_at > $2)`, [i.id, before])).n).toBe(0);
     expect(await C.isOptedOut({ one, rows: all, count: async () => 0 } as any, (await one('select email from person where id=$1', [i.person_id])).email, null)).toBe(true);
   });
   test('a bounce stops the messages and asks the lead for a replacement, who then gets the survey', async () => {
