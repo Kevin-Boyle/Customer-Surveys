@@ -31,8 +31,8 @@ export function demoCustomers(today: Day): string {
     const name = `${FIRST[i % 20]} ${SECOND[(i * 7 + Math.floor(i / 20)) % 10]}`, domain = name.toLowerCase().replace(' ', '-') + '.example';
     const [region, zone] = ZONES[i % ZONES.length];
     const lead = STAFF[3 + (i % 3)].email;
-    // Two thirds are due now. The rest are too new, too old or have a data fault.
-    let start = i < 40 ? addDays(due, -Math.floor(rnd() * 25)) : i < 48 ? addDays(due, 20 + Math.floor(rnd() * 90)) : i < 54 ? addDays(due, -60 - Math.floor(rnd() * 400)) : addDays(due, -5);
+    // Two thirds are due, in two different quarters. The rest are too new, too old or have a data fault.
+    let start = i < 18 ? addDays(due, -92 - Math.floor(rnd() * 20)) : i < 40 ? addDays(due, -Math.floor(rnd() * 25)) : i < 48 ? addDays(due, 20 + Math.floor(rnd() * 90)) : i < 54 ? addDays(due, -150 - Math.floor(rnd() * 400)) : addDays(due, -5);
     let latest = i % 9 === 0 ? addMonths(start, 3) : start, status = 'Customer', leadEmail: string = lead;
     if (i === 54) start = latest = '';
     if (i === 55) start = latest = '2026-02-31';
@@ -83,7 +83,7 @@ export const MESSAGES = [
   { position: 3, offset_days: 14, subject: 'The survey closes soon', body: 'Hello {{first_name}},\n\nThis is my last message about the survey. If you would rather tell me directly, reply to this email and it will reach me.\n\n{{sender}}' },
 ];
 export const COMMENTS = {
-  good: ['The team is quick to answer and the reports save us a day every month.', 'Setup was easy and support has been excellent.', 'I love the dashboard. It replaced three spreadsheets.', 'Our account manager is helpful and knows our business.', 'Easy to use, and the integration with our ticket system was fast.'],
-  mixed: ['Good product, but the export is slow with large files.', 'Support is helpful. The invoice layout is confusing.', 'We like the workflow features. Onboarding took longer than we planned.', 'Search is great. Some reports are missing filters we need.'],
+  good: ['The team is quick to answer and the reports save us a day every month.', 'Setup was easy and support has been excellent.', 'I love the dashboard. It replaced three spreadsheets.', 'Our account manager is helpful and knows our business.', 'Easy to use, and the integration with our ticket system was fast.', 'New people on my team learn it in an afternoon.', 'I finally have one place to see what every site is doing.', 'Support answered in ten minutes and stayed on the call until it worked.', 'We close the month two days earlier than last year.', 'The reports are clear enough to send straight to our board.', 'It does what the sales team said it would do.'],
+  mixed: ['Good product, but the export is slow with large files.', 'Support is helpful. The invoice layout is confusing.', 'We like the workflow features. Onboarding took longer than we planned.', 'Search is great. Some reports are missing filters we need.', 'It works well on a computer. On a phone the menus are hard to use.', 'The team likes it, but we still keep one spreadsheet for approvals.', 'Fine for daily work. The API limits are low for us.'],
   bad: ['Three support tickets have waited for two weeks. This is unacceptable.', 'The sync with our finance system has been down since Monday and nobody has called us back.', 'If this does not improve we will not renew in the spring.', 'We are looking at alternatives because the price went up and the service did not.', 'The product is hard to learn and the training was poor.'],
 };

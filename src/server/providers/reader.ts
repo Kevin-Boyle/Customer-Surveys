@@ -35,7 +35,7 @@ export function claudeReader(apiKey: string, model: string, baseURL?: string): R
     name: model,
     async read({ question, comment, themes }) {
       const { default: Anthropic } = await import('@anthropic-ai/sdk');
-      const { zodOutputFormat } = await import('@anthropic-ai/sdk/helpers/zod');
+      const { betaZodOutputFormat } = await import('@anthropic-ai/sdk/helpers/beta/zod');
       const client = new Anthropic({ apiKey, baseURL, timeout: 60_000, maxRetries: 1 });
       const shape = z.object({
         sentiment: z.enum(['positive', 'mixed', 'negative', 'unclear']),
@@ -44,9 +44,11 @@ export function claudeReader(apiKey: string, model: string, baseURL?: string): R
         themes: z.array(z.enum(themes as [string, ...string[]])),
       });
       // The request has no tools. The model can only fill in this form.
-      const out = await client.messages.parse({
+      // If a safety filter declines a comment, the API tries a second model. If that fails too, a person reads the comment.
+      const out = await client.beta.messages.parse({
+        betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
         model, max_tokens: 8000, system: READER_PROMPT,
-        output_config: { effort: 'low', format: zodOutputFormat(shape) },
+        output_config: { effort: 'low', format: betaZodOutputFormat(shape) },
         messages: [{ role: 'user', content: `<question>${clean(question)}</question>\n<answer>${clean(comment)}</answer>` }],
       });
       if (out.stop_reason !== 'end_turn' || !out.parsed_output) throw new Error(`no_result_${out.stop_reason}`);

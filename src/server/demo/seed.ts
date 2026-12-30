@@ -24,7 +24,7 @@ export async function seed(opts: { active?: boolean } = {}) {
     const leader = await publish(tx, 'Leader check-in', 'leader', LEADER_SURVEY, u['mara@demo.invalid']);
     const user = await publish(tx, 'User check-in', 'user', USER_SURVEY, u['mara@demo.invalid']);
     const c = (await tx.one(`insert into campaign(name,status,owner_id,rule,leader_version_id,user_version_id,policy,sender_name,reply_to,gift,created_at,started_at) values ($1,$2,$3,$4,$5,$6,'{}',$7,$8,$9,$10,$10) returning id`,
-      ['Five-month check-in', opts.active ? 'active' : 'draft', u['mara@demo.invalid'], JSON.stringify({ type: 'milestone', dateField: 'first_contract_start', months: 5, windowDays: 30, filters: { status: ['Customer'] } }), leader, user,
+      ['Five-month check-in', opts.active ? 'active' : 'draft', u['mara@demo.invalid'], JSON.stringify({ type: 'milestone', dateField: 'first_contract_start', months: 5, windowDays: 120, filters: { status: ['Customer'] } }), leader, user,
         'Mara Lindqvist', 'mara@demo.invalid', JSON.stringify({ amountCents: 2500, currency: 'USD', budgetCents: 150000 }), now()]))!.id as string;
     for (const m of MESSAGES) await tx.rows('insert into message_step(campaign_id,position,offset_days,subject,body) values ($1,$2,$3,$4,$5)', [c, m.position, m.offset_days, m.subject, m.body]);
     return { users: u, campaign: c, leader, user };

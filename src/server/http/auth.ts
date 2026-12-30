@@ -36,7 +36,10 @@ async function oidc() {
   const s = await asSystem(async (tx) => ({ o: await setting(tx, 'oidc'), secret: await readSecret(tx, 'oidc_client_secret') }));
   if (!s.o.enabled || !s.secret) return null;
   const client = await import('openid-client');
-  return { client, conf: await client.discovery(new URL(s.o.issuer), s.o.clientId, s.secret) };
+  const issuer = new URL(s.o.issuer);
+  // Plain http is possible only for a sign-in service on this same computer, for a local trial.
+  const local = issuer.protocol === 'http:' && issuer.hostname === 'localhost';
+  return { client, conf: await client.discovery(issuer, s.o.clientId, s.secret, undefined, local ? { execute: [client.allowInsecureRequests] } : undefined) };
 }
 const redirect_uri = config.publicUrl + '/auth/callback';
 /** Accept a path in this tool only. This stops a sign-in link that sends the person to another site. */

@@ -41,7 +41,7 @@ input[type='color'] { width: 4rem; height: 2.3rem; }
 .row { display: flex; flex-wrap: wrap; gap: 0.4rem 0.9rem; justify-content: space-between; align-items: center; }
 blockquote { margin: 0 0 0.75rem; padding: 0.6rem 0.9rem; background: var(--ground); border-radius: 6px; overflow-wrap: anywhere; white-space: pre-wrap; } mark { background: #ffe39b; color: inherit; }
 dialog { border: 1px solid var(--line); border-radius: 10px; padding: 1.5rem; width: min(36rem, calc(100vw - 2rem)); color: inherit; } dialog::backdrop { background: rgb(20 28 40 / 45%); } dialog.wide { width: min(50rem, calc(100vw - 2rem)); }
-.signin { max-width: 30rem; margin: 8vh auto; padding: 0 1rem; } .people-list { display: grid; gap: 0.5rem; } .people-list button { justify-content: space-between; min-height: 3rem; }
+.signin { max-width: 32rem; margin: 8vh auto; padding: 0 1rem; } .people-list { display: grid; gap: 0.5rem; } .people-list button { display: grid; justify-items: start; text-align: left; gap: 0.1rem; padding: 0.6rem 1rem; } .people-list .small { font-weight: 400; }
 iframe { width: 100%; height: 30rem; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
 .q { border: 1px solid var(--line); border-radius: 8px; padding: 1rem; margin-bottom: 0.9rem; background: var(--paper); } .q.has-problem { border-color: var(--bad); }
 .option-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; margin-bottom: 0.4rem; } .skip-row { display: grid; grid-template-columns: 1fr 1fr 1.6fr auto; gap: 0.5rem; margin-bottom: 0.4rem; align-items: center; }
@@ -54,3 +54,5 @@ iframe { width: 100%; height: 30rem; border: 1px solid var(--line); border-radiu
   .menu-button { display: inline-flex; position: absolute; right: 0.75rem; top: 0.7rem; } .side { position: relative; } .skip-row { grid-template-columns: 1fr; }
 }
 @media print { .side, .bar, .buttons, .tabs { display: none; } .shell { display: block; } }
+
+.stacked a { display: inline-block; padding: 0.15rem 0; line-height: 1.5; }

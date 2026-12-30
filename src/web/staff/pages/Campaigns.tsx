@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { api } from '../../api.ts';
 import { Area, Check, day, Dialog, ErrorLine, isWide, Loading, Page, Select, Table, Tabs, Tag, Text, time, useAction, useData, useMe, word } from '../ui.tsx';
-import { Report } from './Report.tsx';
+import { AccountsReport, Report } from './Report.tsx';
 
 const FIELD = { first_contract_start: 'first contract start', latest_contract_start: 'latest contract start' } as Record<string, string>;
 export function ruleText(r: any) {
@@ -20,7 +20,7 @@ export function Campaign() {
   const wide = isWide(me), tab = q.get('tab') ?? (c?.status === 'draft' ? 'preview' : 'report');
   if (!c) return <Page title="Campaign"><Loading error={error} /></Page>;
   const status = (s: string) => act.run(async () => { await api(`/api/campaigns/${id}/status`, { body: { status: s } }); await reload(); setQ({}); });
-  const tabs: [string, string][] = [['report', 'Report'], ['approvals', 'Approvals'], ['sends', 'Messages sent'], ...(wide ? [['preview', 'Who is due'] as [string, string]] : []), ['setup', 'Setup']];
+  const tabs: [string, string][] = [['report', 'Report'], ['accounts', 'Accounts'], ['approvals', 'Approvals'], ['sends', 'Messages sent'], ...(wide ? [['preview', 'Who is due'] as [string, string]] : []), ['setup', 'Setup']];
   return (
     <Page title={c.name} intro={<><Tag k={c.status} /> {ruleText(c.rule)}</>} actions={wide && <>
       {c.status === 'draft' && <><Link className="button plain" to={`/campaigns/${id}/edit`}>Edit</Link><button disabled={act.busy} onClick={() => status('active')}>Start the campaign</button></>}
@@ -29,7 +29,7 @@ export function Campaign() {
       <ErrorLine>{act.error}</ErrorLine>
       {c.status === 'draft' && <p>Starting the campaign asks for approval of each customer that is due. No customer gets an email before a person approves.</p>}
       <Tabs tabs={c.status === 'draft' ? tabs.slice(-2) : tabs} value={tab} onChange={(t) => setQ({ tab: t })} />
-      {tab === 'report' && <Report id={id!} />}{tab === 'approvals' && <Approvals c={c} />}{tab === 'sends' && <Sends id={id!} />}{tab === 'preview' && <Preview path={`/api/campaigns/${id}/eligibility`} />}
+      {tab === 'report' && <Report id={id!} />}{tab === 'accounts' && <AccountsReport id={id!} />}{tab === 'approvals' && <Approvals c={c} />}{tab === 'sends' && <Sends id={id!} />}{tab === 'preview' && <Preview path={`/api/campaigns/${id}/eligibility`} />}
       {tab === 'setup' && <div className="two"><section className="panel"><h2>Rules</h2><ul><li>{c.approval_mode === 'per_account' ? `Each account lead decides within ${c.policy.approvalDays} days.` : 'The campaign owner approves the whole list.'}</li><li>A hold lasts at most {c.policy.maxHoldDays} days, {c.policy.maxHolds} times.</li><li>The first email waits {c.policy.headsupWaitDays} days for the personal note.</li><li>Nobody gets a survey within {c.policy.recontactDays} days of the last one.</li><li>Links work for {c.policy.linkDays} days.</li><li>An alert must be handled within {c.policy.alertHours} hours.</li><li>Emails leave from {c.policy.sendHour}:00 on weekdays in the recipient’s time zone.</li><li>{c.gift ? `Gift: ${c.gift.amountCents / 100} ${c.gift.currency}, total budget ${c.gift.budgetCents / 100}.` : 'No gift.'}</li></ul><p>Replies go to {c.reply_to}.</p>{wide && <Link to={`/campaigns/new?copy=${id}`}>Copy to a new campaign</Link>}</section>
         <section className="panel"><h2>Messages</h2>{c.messages.map((m: any) => <div key={m.position}><h3>Day {m.offset_days}: {m.subject}</h3><blockquote>{m.body}</blockquote></div>)}</section></div>}
     </Page>

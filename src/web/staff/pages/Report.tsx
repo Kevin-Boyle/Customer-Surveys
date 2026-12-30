@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { Dialog, Empty, Loading, Stat, Table, Tag, useData, word } from '../ui.tsx';
+import { Dialog, Empty, Loading, Stat, Table, Tag, Text, useData, word } from '../ui.tsx';
 
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 function ScoreStat({ label, s, min }: { label: string; s: any; min: number }) {
@@ -18,12 +18,6 @@ export function Report({ id }: { id: string }) {
         <Stat label="Customers due" value={c.eligible} /><Stat label="Approved" value={c.approved} /><Stat label="Waiting" value={c.awaiting} /><Stat label="On hold" value={c.held} /><Stat label="Declined" value={c.declined} />
         <Stat label="People invited" value={c.invited} /><Stat label="Started" value={c.started} /><Stat label="Finished" value={c.finished} note={c.invited ? `${Math.round((100 * c.finished) / c.invited)}% of people invited` : undefined} /></dl>
         <p className="small muted" style={{ marginTop: '0.9rem', marginBottom: 0 }}>{c.missingData > 0 && `${c.missingData} more customers have missing data and are not counted here. `}About {c.viewed} people viewed the page. That number is an estimate, because software can also open links.</p></section>
-      <section className="panel"><div className="row"><h2>Accounts</h2><a href={`/api/campaigns/${id}/report.csv`}>Download as a spreadsheet file</a></div>
-        <Table label="Accounts and replies" head={['Account', 'Person', 'Group', 'Survey', 'Score', 'Follow-up']} rows={r.accounts.flatMap((a: any) => a.people.length ? a.people.map((p: any, i: number) => [
-          i === 0 ? <><Link to={`/customers/${a.accountId}`}>{a.account}</Link><div className="small muted">{a.lead}, {a.cohort}</div></> : '', <>{p.name}<div className="small muted">{p.title}</div></>, word(p.audience),
-          <>{p.responseId && ['finished', 'partial'].includes(p.state) ? <Link to={`/responses/${p.responseId}`}><Tag k={p.state} /></Link> : <Tag k={p.state} />}{p.stopped && p.stopped !== 'finished' && p.state !== 'finished' && <div className="small muted">{word(p.stopped)}</div>}{p.flag && <div className="small">{word(p.flag)}</div>}</>, p.score ?? '',
-          p.alerts.map((x: any) => <div key={x.id}><Link to={`/alerts/${x.id}`}>{word(x.category)}: {x.status === 'open' ? 'open' : word(x.outcome).toLowerCase()}</Link></div>)])
-          : [[<><Link to={`/customers/${a.accountId}`}>{a.account}</Link><div className="small muted">{a.lead}, {a.cohort}</div></>, '', '', <><Tag k={a.status} />{a.reason && <div className="small muted">{word(a.reason)}</div>}</>, '', '']])} /></section>
       <section className="panel"><h2>Recommendation score</h2><p className="muted">The score is the share of people who answered 9 or 10, minus the share who answered 0 to 6. Leaders and users answer different surveys, so they are not combined. Several replies from one customer make the true margin wider than the one shown.</p>
         <dl className="stats" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(16rem, 1fr))' }}><ScoreStat label="Leaders" s={r.scores.leader} min={r.minimumReplies} /><ScoreStat label="Users" s={r.scores.user} min={r.minimumReplies} /></dl></section>
       <Cohorts r={r} />
@@ -35,13 +29,27 @@ export function Report({ id }: { id: string }) {
   );
 }
 
+export function AccountsReport({ id }: { id: string }) {
+  const { data: r, error } = useData(`/api/campaigns/${id}/report`), [find, setFind] = useState('');
+  if (!r) return <Loading error={error} />;
+  const list = r.accounts.filter((a: any) => [a.account, a.lead, ...a.people.map((p: any) => p.name)].join(' ').toLowerCase().includes(find.toLowerCase()));
+  return (
+      <section className="panel"><div className="row"><Text label="Find a customer, person or account lead" type="search" value={find} onChange={setFind} /><a href={`/api/campaigns/${id}/report.csv`}>Download as a spreadsheet file</a></div>
+        <Table label="Accounts and replies" head={['Account', 'Person', 'Group', 'Survey', 'Score', 'Follow-up']} rows={list.flatMap((a: any) => a.people.length ? a.people.map((p: any, i: number) => [
+          i === 0 ? <><Link to={`/customers/${a.accountId}`}>{a.account}</Link><div className="small muted">{a.lead}, {a.cohort}</div></> : '', <>{p.name}<div className="small muted">{p.title}</div></>, word(p.audience),
+          <>{p.responseId && ['finished', 'partial'].includes(p.state) ? <Link to={`/responses/${p.responseId}`}><Tag k={p.state} /></Link> : <Tag k={p.state} />}{p.stopped && p.stopped !== 'finished' && p.state !== 'finished' && <div className="small muted">{word(p.stopped)}</div>}{p.flag && <div className="small">{word(p.flag)}</div>}</>, p.score ?? '',
+          p.alerts.map((x: any) => <div key={x.id} className="stacked"><Link to={`/alerts/${x.id}`}>{word(x.category)}: {x.status === 'open' ? 'open' : word(x.outcome).toLowerCase()}</Link></div>)])
+          : [[<><Link to={`/customers/${a.accountId}`}>{a.account}</Link><div className="small muted">{a.lead}, {a.cohort}</div></>, '', '', <><Tag k={a.status} />{a.reason && <div className="small muted">{word(a.reason)}</div>}</>, '', '']])} /></section>
+  );
+}
+
 /** Compares quarters. A line shows the margin, and a quarter with few replies shows no score. */
 function Cohorts({ r }: { r: any }) {
   const shown = r.cohorts.filter((c: any) => c.scores.leader.score !== null || c.scores.user.score !== null);
   const W = 640, L = 80, R = 60, x = (v: number) => L + ((Math.max(-100, Math.min(100, v)) + 100) / 200) * (W - L - R), rowH = 56, H = shown.length * rowH + 30;
   return (
     <section className="panel"><h2>Quarters compared</h2><p className="muted">Each row is a group of customers who became due in the same calendar quarter.</p>
-      {shown.length > 0 && <div className="table"><p className="legend"><span style={{ '--c': 'var(--leader)' } as any}>Leaders</span><span style={{ '--c': 'var(--user)' } as any}>Users</span></p>
+      {shown.length > 0 && <div className="table" tabIndex={0} role="region" aria-label="Chart of quarters"><p className="legend"><span style={{ '--c': 'var(--leader)' } as any}>Leaders</span><span style={{ '--c': 'var(--user)' } as any}>Users</span></p>
         <svg className="chart" viewBox={`0 0 ${W} ${H}`} style={{ minWidth: '30rem', width: '100%', maxWidth: W }} role="img" aria-label="Recommendation score by quarter with margins. The table below has the same numbers.">
           {[-100, -50, 0, 50, 100].map((v) => <g key={v}><line x1={x(v)} x2={x(v)} y1={4} y2={H - 24} stroke={v === 0 ? '#8a94a1' : '#e3e7eb'} /><text className="soft" x={x(v)} y={H - 6} textAnchor="middle">{signed(v)}</text></g>)}
           {shown.map((c: any, i: number) => <g key={c.cohort}><text x={0} y={i * rowH + 32}>{c.cohort}</text>{(['leader', 'user'] as const).map((k, j) => { const s = c.scores[k], y = i * rowH + 18 + j * 20; return s.score === null ? null : <g key={k} style={{ color: `var(--${k})` }}><title>{`${word(k)}s, ${c.cohort}: ${signed(s.score)}, margin ${s.margin}, ${s.n} replies`}</title><rect x={L} y={y - 10} width={W - L} height={20} fill="transparent" /><line x1={x(s.score - s.margin)} x2={x(s.score + s.margin)} y1={y} y2={y} stroke="currentColor" strokeWidth={2} /><circle cx={x(s.score)} cy={y} r={5} fill="currentColor" stroke="#fff" strokeWidth={2} /><text x={W - R + 12} y={y + 4}>{signed(s.score)}</text></g>; })}</g>)}

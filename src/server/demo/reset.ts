@@ -7,6 +7,7 @@ import { seed } from './seed.ts';
 import { tick } from '../engine/worker.ts';
 import { answerSome } from './play.ts';
 import * as C from '../engine/campaigns.ts';
+import { record } from '../history.ts';
 import { addDays, dayIn } from '../../shared/dates.ts';
 
 /** Empties the demo database and builds the starting point again. It refuses to run outside demo mode. */
@@ -38,9 +39,18 @@ async function playStart(campaign: string, u: Record<string, string>) {
     await C.decide(e.lead_id, e.id, { choice: 'approve', coverageNote: 'Only this group uses the product.' });
     if (i % 3) await C.markHeadsup(e.lead_id, e.id, (['email', 'call', 'meeting'] as const)[i % 3]);
   }
-  for (let d = 0; d < 16; d++) { await moveClock(864e5); await tick(); if (d === 3 || d === 9 || d === 14) await answerSome(d === 3 ? 0.35 : 0.25); }
+  for (let d = 0; d < 16; d++) { await moveClock(864e5); await tick(); if (d === 3 || d === 9 || d === 14) await answerSome(d === 3 ? 0.5 : 0.4); }
   await asSystem(async (tx) => {
     for (const [i, a] of (await tx.rows('select id from account order by external_id')).entries()) if (i % 2 === 0) await tx.rows(`update account_policy set publicity=$2, publicity_set_by=$3, publicity_set_at=$4 where account_id=$1`, [a.id, ['allowed', 'needs_approval', 'allowed', 'prohibited'][(i / 2) % 4], u['jules@demo.invalid'], now()]);
+    // Most early alerts were handled. The newest stay open for the visitor.
+    const outcomes = ['resolved', 'plan_agreed', 'plan_agreed', 'customer_leaving'], notes = ['We fixed the cause and I called them the same day.', 'We agreed on weekly calls for a month.', 'Their old tickets are assigned and I send an update every Friday.', 'They move to another tool in spring. We agreed on a clean handover.'];
+    const open = await tx.rows(`select id, owner_id, due_at from alert where status='open' order by created_at, id`);
+    for (const [i, al] of open.entries()) {
+      if (i < open.length - 7) { await tx.rows(`update alert set status='closed', outcome=$2, outcome_note=$3, closed_at=$4, escalated_at=null where id=$1`, [al.id, outcomes[i % 4], notes[i % 4], new Date(Math.min(+now(), +al.due_at - 6 * 36e5))]); await record(tx, { kind: 'staff', id: al.owner_id }, 'alert.closed', al.id, { outcome: outcomes[i % 4] }); }
+      else if (i > open.length - 7) await tx.rows('update alert set due_at=$2, escalated_at=null where id=$1', [al.id, new Date(+now() + (i % 3 + 1) * 12 * 36e5)]);
+    }
+    // One message has an unclear result, so the visitor sees how the tool treats it.
+    await tx.rows(`update send set status='unknown', detail='process_stopped', sent_at=null where id=(select s.id from send s where s.status in ('sent','delivered') and not exists (select 1 from response r where r.invitation_id=s.invitation_id) order by s.sent_at desc, s.id limit 1)`);
     // Approvals that nobody answered start again, so the visitor sees them in the lead's own list.
     await tx.rows(`update enrollment e set escalation=0, approver_id=a.lead_id, decide_by=$1 from account a where a.id=e.account_id and e.status='awaiting'`, [new Date(+now() + 4 * 864e5)]);
     await tx.rows('update notice set seen_at=$1 where seen_at is null', [now()]);
