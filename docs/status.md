@@ -42,10 +42,10 @@ The tool is not ready for real customers until phase 5 is complete.
 | Sign-on uses OpenID Connect, not SAML | The plan allows either. OpenID Connect has less to set up and less to get wrong | Add SAML if the first company needs it |
 | Claude reads comments with `claude-opus-5-6` | It is the current default Opus model | Connections page |
 | All visitors to one demo share the same data | It keeps the demo the same as the product | Set `DEMO_RESET_HOURS` so the data resets |
-- A campaign sends one survey. The setup screen offers one survey, and the demo has one campaign for leaders and one for users. As a result, an account lead approves a customer one time in each campaign. The engine still accepts a campaign with two surveys, so older data keeps working.
-- A draft campaign can have no survey. It cannot start until it has one.
-- A campaign owner can move a planned message to a different time. A message that left cannot move.
-- A person with the gift permission can mark a gift as delivered when the provider sent it or refused it.
+| A campaign sends one survey. The demo has one campaign for leaders and one for users | The owner asked for it after the first demo. One survey makes the setup screen shorter | An account lead approves a customer one time in each campaign. The engine still accepts a campaign with two surveys |
+| A draft campaign can have no survey | A person can make the campaign first and the survey later | A campaign cannot start until it has a survey |
+| A campaign owner can move a planned message to a different time | The owner asked for it | A message that left cannot move |
+| A person with the gift permission can mark a gift as delivered | A provider does not always report a delivery | It applies to a gift that the provider sent or refused |
 
 ## Known limits
 
