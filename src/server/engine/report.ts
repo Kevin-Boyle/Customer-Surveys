@@ -68,7 +68,9 @@ export async function campaignReport(tx: Tx, campaignId: string) {
       count(distinct e.id) filter (where e.status='held') as held_now, count(d.id) filter (where d.choice='hold') as holds, count(d.id) filter (where d.choice='hold' and d.reason='poor_relationship') as poor_relationship_holds,
       count(d.id) filter (where d.choice='decline') as declines, count(d.id) filter (where d.choice='remove_contact') as removals, count(distinct e.id) filter (where e.escalation > 0) as no_reply
     from enrollment e join account a on a.id=e.account_id left join app_user u on u.id=a.lead_id left join approval_decision d on d.enrollment_id=e.id where e.campaign_id=$1 group by u.name order by u.name`, [campaignId]);
+  const campaign = await tx.one('select leader_version_id, user_version_id from campaign where id=$1', [campaignId]);
   return {
+    audiences: [...(campaign?.leader_version_id ? ['leader'] : []), ...(campaign?.user_version_id ? ['user'] : [])],
     minimumReplies: min,
     coverage: {
       eligible: enrollments.length, missingData: latest.filter((l) => l.outcome === 'missing').length,

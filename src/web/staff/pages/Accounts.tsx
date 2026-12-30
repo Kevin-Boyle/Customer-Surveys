@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { api } from '../../api.ts';
-import { Check, day, Dialog, ErrorLine, isWide, Loading, Page, Select, Table, Tabs, Tag, Text, useAction, useData, useMe, word } from '../ui.tsx';
+import { Check, day, Dialog, ErrorLine, Export, isWide, Loading, Page, Select, Table, Tabs, Tag, Text, useAction, useData, useMe, word } from '../ui.tsx';
 
 export function Accounts() {
   const { me } = useMe(), { data, error, reload } = useData('/api/accounts'), [find, setFind] = useState(''), [tab, setTab] = useState('all'), [open, setOpen] = useState(false);
@@ -12,7 +12,7 @@ export function Accounts() {
       {isWide(me) && <Tabs value={tab} onChange={setTab} tabs={[['all', `All (${data.accounts.length})`], ['fix', `Data to fix (${data.missing.length})`], ...(data.lastImport?.problems?.length ? [['import', `Notes from the last read (${data.lastImport.problems.length})`] as [string, string]] : [])]} />}
       {tab === 'fix' ? <><p>These customers match a running campaign, but the tool cannot tell if they are due. Correct the data at its source and read it again.</p><Table label="Data to fix" head={['Customer', 'Campaign', 'What is wrong']} empty="Nothing to fix." rows={data.missing.map((m: any) => [<Link to={`/customers/${m.account_id}`}>{m.name}</Link>, m.campaign, m.reason])} /></>
         : tab === 'import' ? <ul>{data.lastImport.problems.map((p: string, i: number) => <li key={i}>{p}</li>)}</ul>
-        : <><Text label="Find a customer or account lead" type="search" value={find} onChange={setFind} /><Table label="Customers" head={['Customer', 'Status', 'Product', 'Region', 'Account lead', 'First contract', 'People']} rows={list.map((a: any) => [<Link to={`/customers/${a.id}`}>{a.name}</Link>, a.removed_at ? 'Removed from Salesforce' : a.status, a.product, a.region, a.lead ?? 'None', a.dates.first_contract_start, a.people])} /></>}
+        : <><div className="row"><Text label="Find a customer or account lead" type="search" value={find} onChange={setFind} /><Export name="customers.csv" head={['Customer', 'Number', 'Status', 'Product', 'Region', 'Account lead', 'First contract', 'Latest contract', 'People']} rows={() => list.map((a: any) => [a.name, a.external_id, a.status, a.product, a.region, a.lead, a.dates.first_contract_start, a.dates.latest_contract_start, a.people])} /></div><Table label="Customers" head={['Customer', 'Status', 'Product', 'Region', 'Account lead', 'First contract', 'People']} rows={list.map((a: any) => [<Link to={`/customers/${a.id}`}>{a.name}</Link>, a.removed_at ? 'Removed from Salesforce' : a.status, a.product, a.region, a.lead ?? 'None', a.dates.first_contract_start, a.people])} /></>}
       <Dialog title="Import customers from a file" open={open} onClose={() => setOpen(false)}><ImportForm done={() => { setOpen(false); void reload(); }} /></Dialog>
     </Page>
   );

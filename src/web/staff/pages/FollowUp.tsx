@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { api } from '../../api.ts';
-import { Area, day, Dialog, ErrorLine, Loading, Page, Select, Table, Tabs, Tag, Text, time, useAction, useData, useMe, word } from '../ui.tsx';
+import { Area, day, Dialog, ErrorLine, Export, Loading, Page, Select, Table, Tabs, Tag, Text, time, useAction, useData, useMe, word } from '../ui.tsx';
 
 export function Alerts() {
   const { data, error } = useData('/api/alerts'), [tab, setTab] = useState('open');
@@ -44,10 +44,27 @@ export function Quotes() {
       <div className="buttons">{dlg?.kind === 'answer' ? <><button disabled={!text || act.busy} onClick={() => act.run(async () => { await api(`/api/quote-exceptions/${pending(dlg.q).id}`, { body: { approve: true, expires: text } }); setDlg(null); await reload(); })}>Approve</button><button className="plain" onClick={() => act.run(async () => { await api(`/api/quote-exceptions/${pending(dlg.q).id}`, { body: { approve: false } }); setDlg(null); await reload(); })}>Refuse</button></> : <button disabled={!text.trim() || act.busy} onClick={() => act.run(async () => { await api(`/api/quotes/${dlg.q.id}/${dlg.kind === 'use' ? 'use' : 'exception'}`, { body: dlg.kind === 'use' ? { usedIn: text } : { reason: text } }); setDlg(null); await reload(); })}>Save</button>}<button className="plain" onClick={() => setDlg(null)}>Cancel</button></div></Dialog></Page>;
 }
 
+const GIFT_NOTE: Record<string, string> = {
+  offered: 'The person saw the offer and did not choose yet. Nothing to do.',
+  review: 'The reply has a flag. A person must look at the reply before the gift goes out.',
+  accepted: 'The person chose. The tool orders the gift at its next run.',
+  sent: 'The gift provider has the order. The tool asks the provider if it arrived.',
+  delivered: 'The gift arrived.',
+  failed: 'The gift provider refused the order.',
+  declined: 'The person did not want a gift.',
+};
 export function Gifts() {
-  const { me } = useMe(), { data, error, reload } = useData('/api/gifts'), act = useAction();
+  const { me } = useMe(), { data, error, reload } = useData('/api/gifts'), act = useAction(), [show, setShow] = useState('');
   if (!data) return <Page title="Gifts"><Loading error={error} /></Page>;
   const money = (c: number, cur: string) => new Intl.NumberFormat('en', { style: 'currency', currency: cur }).format(c / 100);
-  return <Page title="Gifts" intro="Each person can get one gift for each invitation. The offer does not depend on their score.">{data.budgets.map((b: any) => <p key={b.name}>{b.name}: {money(b.used, b.currency)} of {money(b.budget, b.currency)} is offered or spent.</p>)}<ErrorLine>{act.error}</ErrorLine>
-    <Table label="Gifts" empty="No gifts yet." head={['Person', 'Customer', 'Choice', 'Amount', 'Status', '']} rows={data.gifts.map((g: any) => [g.person, g.account, word(g.choice) || 'No answer yet', money(g.amount_cents, g.currency), <><Tag k={g.status} />{g.detail && <div className="small muted">{g.detail}</div>}</>, g.status === 'review' ? <Link to={`/responses/${g.response_id}`}>Look at the reply</Link> : g.status === 'failed' && me.user.can_approve_gifts ? <button className="link" onClick={() => act.run(async () => { await api(`/api/gifts/${g.invitation_id}/retry`, { body: {} }); await reload(); })}>Try again</button> : ''])} /></Page>;
+  const can = me.user.can_approve_gifts, post = (g: any, what: string) => act.run(async () => { await api(`/api/gifts/${g.invitation_id}/${what}`, { body: {} }); await reload(); });
+  const count = (k: string) => data.gifts.filter((g: any) => g.status === k).length, list = data.gifts.filter((g: any) => !show || g.status === show);
+  const waiting = count('review') + count('failed');
+  return <Page title="Gifts" intro="Each person can get one gift for each invitation. The offer does not depend on their score." actions={<Export name="gifts.csv" head={['Person', 'Customer', 'Campaign', 'Choice', 'Amount', 'Currency', 'Status', 'Changed']} rows={() => list.map((g: any) => [g.person, g.account, g.campaign, word(g.choice), g.amount_cents / 100, g.currency, word(g.status), g.updated_at])} />}>
+    {data.budgets.map((b: any) => <p key={b.name}>{b.name}: {money(b.used, b.currency)} of {money(b.budget, b.currency)} is offered or spent.</p>)}
+    <p>{waiting ? `${waiting} ${waiting === 1 ? 'gift waits' : 'gifts wait'} for a person: ${count('review')} for a look at the reply, ${count('failed')} after a refused order.` : 'No gift waits for a person.'} {count('offered')} wait for the customer to choose, and {count('accepted') + count('sent')} are on their way.</p>
+    <ErrorLine>{act.error}</ErrorLine>
+    <Select label="Show" blank={`All gifts (${data.gifts.length})`} value={show} onChange={setShow} options={Object.keys(GIFT_NOTE).filter(count).map((k) => [k, `${word(k)} (${count(k)})`] as [string, string])} />
+    <Table label="Gifts" empty="No gifts yet." head={['Person', 'Customer', 'Choice', 'Amount', 'Status', 'What happens next', '']} rows={list.map((g: any) => [g.person, g.account, word(g.choice) || 'No answer yet', money(g.amount_cents, g.currency), <><Tag k={g.status} />{g.detail && <div className="small muted">{g.detail}</div>}</>, <span className="small">{GIFT_NOTE[g.status]}</span>,
+      <span className="buttons">{g.status === 'review' && <Link to={`/responses/${g.response_id}`}>Look at the reply</Link>}{g.status === 'failed' && can && <button className="link" disabled={act.busy} onClick={() => post(g, 'retry')}>Try again</button>}{['sent', 'failed'].includes(g.status) && can && <button className="link" disabled={act.busy} onClick={() => post(g, 'delivered')}>Mark as delivered</button>}</span>])} /></Page>;
 }

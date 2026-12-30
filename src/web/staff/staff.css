@@ -56,3 +56,13 @@ iframe { width: 100%; height: 30rem; border: 1px solid var(--line); border-radiu
 @media print { .side, .bar, .buttons, .tabs { display: none; } .shell { display: block; } }
 
 .stacked a { display: inline-block; padding: 0.15rem 0; line-height: 1.5; }
+.field .hint { margin: 0.3rem 0 0; } .inline { align-items: start; }
+.steps { list-style: none; display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0; margin: 0 0 1.25rem; }
+.steps button { background: var(--paper); color: var(--ink); border: 1px solid var(--line); font-weight: 600; }
+.steps button[aria-current] { background: var(--main); color: #fff; border-color: var(--main); }
+.settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 0 1.5rem; align-items: start; } .settings input { max-width: 8rem; }
+.picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0 1.5rem; align-items: start; }
+.q.depends { margin-left: 1.5rem; border-left: 4px solid var(--main); }
+.depends-note { background: var(--main-soft); border-radius: 6px; padding: 0.6rem 0.8rem; margin-bottom: 0.9rem; } .depends-note ul { margin: 0.3rem 0 0; padding-left: 1.2rem; }
+.try { border: 1px solid var(--line); border-radius: 8px; padding: 1.5rem; margin: 1rem 0; background: #fff; }
+@media (max-width: 760px) { .q.depends { margin-left: 0.5rem; } }

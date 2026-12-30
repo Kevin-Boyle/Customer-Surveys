@@ -20,12 +20,15 @@ const FIRST = ['Alder', 'Bright', 'Cobalt', 'Delta', 'Ember', 'Fern', 'Granite',
 const SECOND = ['Logistics', 'Health', 'Foods', 'Energy', 'Robotics', 'Insurance', 'Media', 'Textiles', 'Analytics', 'Freight'];
 const GIVEN = ['Ada', 'Bo', 'Chidi', 'Dana', 'Elif', 'Farid', 'Gita', 'Hugo', 'Ines', 'Jun', 'Kofi', 'Lena', 'Milo', 'Nadia', 'Omar', 'Priya', 'Quinn', 'Rosa', 'Sven', 'Tala', 'Uma', 'Viktor', 'Wren', 'Yara', 'Zane'];
 const FAMILY = ['Abara', 'Bauer', 'Costa', 'Dahl', 'Evans', 'Fontaine', 'Gupta', 'Hansen', 'Ito', 'Jensen', 'Khan', 'Lopez', 'Moreau', 'Novak', 'Osei', 'Park', 'Rossi', 'Silva', 'Tanaka', 'Weber'];
-const ZONES: [string, string][] = [['North America', 'America/New_York'], ['North America', 'America/Los_Angeles'], ['Europe', 'Europe/Berlin'], ['Europe', 'Europe/London'], ['Asia Pacific', 'Asia/Singapore'], ['Asia Pacific', 'Australia/Sydney']];
+const ZONES: [string, string][] = [['North America', 'America/New_York'], ['North America', 'America/Los_Angeles'], ['EMEA', 'Europe/Berlin'], ['EMEA', 'Europe/London'], ['APAC', 'Asia/Singapore'], ['APAC', 'Australia/Sydney']];
 
 /** Makes 60 customers. Some have the faults that real source data has. */
 export function demoCustomers(today: Day): string {
   const rnd = seededRandom(60), pick = <T,>(a: readonly T[]) => a[Math.floor(rnd() * a.length)];
   const rows: string[][] = [];
+  // Each person gets a different name. A second generator mixes the names, so the other invented values stay the same.
+  const mix = seededRandom(7), names = GIVEN.flatMap((g) => FAMILY.map((f) => [g, f]));
+  for (let n = names.length - 1; n > 0; n--) { const k = Math.floor(mix() * (n + 1)); [names[n], names[k]] = [names[k], names[n]]; }
   const due = addMonths(today, -5);
   for (let i = 0; i < 60; i++) {
     const name = `${FIRST[i % 20]} ${SECOND[(i * 7 + Math.floor(i / 20)) % 10]}`, domain = name.toLowerCase().replace(' ', '-') + '.example';
@@ -42,7 +45,8 @@ export function demoCustomers(today: Day): string {
     if (i === 59) status = '';
     const people = 2 + Math.floor(rnd() * 3);
     for (let k = 0; k < people; k++) {
-      const g = pick(GIVEN), f = pick(FAMILY);
+      pick(GIVEN); pick(FAMILY);
+      const [g, f] = names[rows.length];
       const role = k === 0 ? 'leader' : i % 11 === 3 ? '' : 'user';
       const title = k === 0 ? pick(['VP Operations', 'Chief Information Officer', 'Director of Service', 'Head of Finance']) : pick(['Operations Analyst', 'System Administrator', 'Team Lead', 'Coordinator']);
       rows.push([`DEMO-${String(i + 1).padStart(3, '0')}`, name, status, pick(['Core', 'Core', 'Plus']), region, i % 10 === 7 ? '' : zone, leadEmail, start, latest, `${g} ${f}`, `${g}.${f}${k}@${domain}`.toLowerCase(), title, role, i % 13 === 5 && k === 1 ? 'yes' : '', '']);

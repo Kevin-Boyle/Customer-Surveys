@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../api.ts';
 import { brandProblems } from '../../../shared/color.ts';
-import { Area, Check, Dialog, ErrorLine, Field, Loading, Page, Select, Table, Tag, Text, time, useAction, useData, useMe, word } from '../ui.tsx';
+import { Area, Check, Dialog, ErrorLine, Export, Field, Loading, Page, Select, Table, Tag, Text, time, useAction, useData, useMe, word } from '../ui.tsx';
 
 export function Inbox() {
   const { me } = useMe(), { data, error } = useData('/api/outbox'), [open, setOpen] = useState<any>(null), [only, setOnly] = useState(true);
@@ -12,8 +12,19 @@ export function Inbox() {
     <Dialog title={open?.subject ?? ''} open={!!open} onClose={() => setOpen(null)}><p className="small muted">To {open?.recipient}</p><iframe title="Email" sandbox="" srcDoc={open?.html ?? ''} /><div className="buttons" style={{ marginTop: '1rem' }}>{link && <a className="button" href={link} target="_blank" rel="noreferrer">Take this survey</a>}<button className="plain" onClick={() => setOpen(null)}>Close</button></div></Dialog></Page>;
 }
 export function History() {
-  const { data, error } = useData('/api/history');
-  return <Page title="History" intro="Every action adds one line. Nobody can change or delete a line. It holds record numbers, not names or answers.">{!data ? <Loading error={error} /> : <Table label="History" head={['When', 'Who', 'Action', 'Record', 'Details']} rows={data.map((h: any) => [time(h.at), h.actor ?? (h.actor_kind === 'respondent' ? 'A survey page' : 'The tool'), h.action.replace(/[._]/g, ' '), <code className="small">{String(h.entity_id ?? '').slice(0, 8)}</code>, <span className="small">{Object.entries(h.detail).filter(([, v]) => v !== null).map(([k, v]) => `${k}: ${String(v).slice(0, 24)}`).join(', ')}</span>])} />}</Page>;
+  const { data, error } = useData('/api/history'), [f, setF] = useState({ find: '', who: '', kind: '', from: '', to: '', order: 'new' });
+  if (!data) return <Page title="History"><Loading error={error} /></Page>;
+  const who = (h: any) => h.actor ?? (h.actor_kind === 'respondent' ? 'A survey page' : 'The tool'), act = (h: any) => h.action.replace(/[._]/g, ' '), kind = (h: any) => h.action.split('.')[0];
+  const details = (h: any) => Object.entries(h.detail).filter(([, v]) => v !== null).map(([k, v]) => `${k}: ${String(v)}`).join(', ');
+  const uniq = (g: (h: any) => string) => [...new Set<string>(data.map(g))].sort().map((v) => [v, v.replace(/_/g, ' ')] as [string, string]);
+  const text = f.find.trim().toLowerCase();
+  const list = data.filter((h: any) => (!f.who || who(h) === f.who) && (!f.kind || kind(h) === f.kind) && (!f.from || h.at.slice(0, 10) >= f.from) && (!f.to || h.at.slice(0, 10) <= f.to) && (!text || `${act(h)} ${h.entity_id ?? ''} ${details(h)}`.toLowerCase().includes(text)));
+  const by: Record<string, (a: any, b: any) => number> = { new: (a, b) => b.id - a.id, old: (a, b) => a.id - b.id, who: (a, b) => who(a).localeCompare(who(b)) || b.id - a.id, action: (a, b) => a.action.localeCompare(b.action) || b.id - a.id };
+  list.sort(by[f.order]);
+  return <Page title="History" intro="Every action adds one line. Nobody can change or delete a line. It holds record numbers, not names or answers." actions={<Export name="history.csv" head={['When', 'Who', 'Action', 'Record', 'Details']} rows={() => list.map((h: any) => [h.at, who(h), act(h), h.entity_id, details(h)])} label={`Download ${list.length} lines`} />}>
+    <div className="inline"><Text label="Find" hint="Part of an action, a record number or a detail." type="search" value={f.find} onChange={(find) => setF({ ...f, find })} /><Select label="Who" blank="Everyone" value={f.who} onChange={(who) => setF({ ...f, who })} options={uniq(who)} /><Select label="About" blank="Everything" value={f.kind} onChange={(kind) => setF({ ...f, kind })} options={uniq(kind)} /><Text label="From" type="date" value={f.from} onChange={(from) => setF({ ...f, from })} /><Text label="To" type="date" value={f.to} onChange={(to) => setF({ ...f, to })} /><Select label="Order" value={f.order} onChange={(order) => setF({ ...f, order })} options={[['new', 'Newest first'], ['old', 'Oldest first'], ['who', 'By person'], ['action', 'By action']]} /></div>
+    <p className="muted" role="status">{list.length} of {data.length} lines{data.length >= 5000 ? '. Only the newest 5,000 lines are loaded.' : '.'}{list.length > 500 ? ' The table shows the first 500. The download has all of them.' : ''}</p>
+    <Table label="History" empty="No line matches." head={['When', 'Who', 'Action', 'Record', 'Details']} rows={list.slice(0, 500).map((h: any) => [time(h.at), who(h), act(h), <code className="small">{String(h.entity_id ?? '').slice(0, 8)}</code>, <span className="small">{details(h).slice(0, 80)}</span>])} /></Page>;
 }
 export function Staff() {
   const { data, error, reload } = useData('/api/staff'), act = useAction(), [f, setF] = useState<any>(null);

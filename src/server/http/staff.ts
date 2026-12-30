@@ -73,7 +73,7 @@ export function staffRoutes(root: FastifyInstance) {
 
     // Approvals
     app.get('/api/approvals/:id', async (req) => asStaff(req.user.id, async (tx) => {
-      const e = found(await tx.one(`select e.*, a.name as account, a.product, a.region, a.dates, a.status as account_status, l.name as lead, ap.name as approver, c.name as campaign, c.policy, c.sender_name, c.status as campaign_status from enrollment e join account a on a.id=e.account_id left join app_user l on l.id=a.lead_id left join app_user ap on ap.id=e.approver_id join campaign c on c.id=e.campaign_id where e.id=$1`, [idOf(req)]));
+      const e = found(await tx.one(`select e.*, a.name as account, a.product, a.region, a.dates, a.status as account_status, l.name as lead, ap.name as approver, c.name as campaign, c.policy, c.sender_name, c.status as campaign_status, c.leader_version_id is not null as has_leader, c.user_version_id is not null as has_user from enrollment e join account a on a.id=e.account_id left join app_user l on l.id=a.lead_id left join app_user ap on ap.id=e.approver_id join campaign c on c.id=e.campaign_id where e.id=$1`, [idOf(req)]));
       const people = await tx.rows(`select ep.person_id as id, p.name, p.email, p.title, ep.audience, ep.included, ep.excluded_reason, ep.removed_reason, i.status as invitation, i.stop_reason from enrollment_person ep join person p on p.id=ep.person_id left join invitation i on i.person_id=p.id and i.campaign_id=$2 and i.enrollment_id=$1 where ep.enrollment_id=$1 order by ep.audience nulls first, p.name`, [e.id, e.campaign_id]);
       const decisions = await tx.rows(`select d.choice, d.reason, d.note, d.hold_until, d.decided_at, u.name as by from approval_decision d join app_user u on u.id=d.decided_by where d.enrollment_id=$1 order by d.id`, [e.id]);
       const first = people.find((p) => p.included)?.name?.split(' ')[0] ?? 'there';
@@ -104,7 +104,6 @@ export function staffRoutes(root: FastifyInstance) {
     }));
     const saveCampaign = async (tx: Tx, req: FastifyRequest, id: string | null) => {
       const b = CampaignS.parse(req.body);
-      if (!b.leaderVersionId && !b.userVersionId) throw new UserError('Choose at least one survey.');
       b.messages.forEach((m, i) => {
         const bad = unknownFields(m.subject + m.body); if (bad.length) throw new UserError(`Message ${i + 1} uses {{${bad[0]}}}, which does not exist.`);
         if (i === 0 ? m.offsetDays !== 0 : m.offsetDays < b.messages[i - 1].offsetDays + 2) throw new UserError(i === 0 ? 'The first message has day 0.' : `Message ${i + 1} must go out at least two days after the one before it.`);
@@ -132,6 +131,8 @@ export function staffRoutes(root: FastifyInstance) {
         const from = { active: ['draft', 'paused'], paused: ['active'], closed: ['active', 'paused'] }[status];
         const n = await tx.count(`update campaign set status=$2, started_at=coalesce(started_at,$3) where id=$1 and status = any($4)`, [id, status, now(), from]);
         if (!n) throw new UserError('The campaign cannot change to this state.', 409);
+        // A draft can have no survey. A campaign that runs must have one.
+        if (status === 'active' && !(await tx.one('select 1 from campaign where id=$1 and (leader_version_id is not null or user_version_id is not null)', [id]))) throw new UserError('Choose a survey before you start the campaign.');
         await record(tx, me(req), `campaign.${status}`, id);
       });
       if (status === 'active') await C.runEligibility(id, me(req));
@@ -139,10 +140,24 @@ export function staffRoutes(root: FastifyInstance) {
       return { ok: true };
     });
     app.post('/api/campaigns/:id/approve-list', async (req) => ({ approved: await C.approveList(req.user.id, idOf(req), z.object({ note: z.string().max(500) }).parse(req.body).note) }));
-    app.get('/api/campaigns/:id/eligibility', async (req) => { wide(req); return asStaff(req.user.id, async (tx) => { const c = found(await tx.one('select rule from campaign where id=$1', [idOf(req)])); return C.preview(tx, c.rule); }); });
-    app.get('/api/campaigns/:id/approvals', async (req) => asStaff(req.user.id, (tx) => tx.rows(`select e.id, a.name as account, l.name as lead, ap.name as approver, e.status, e.cohort, e.decide_by, e.escalation, e.hold_until, e.headsup_at, e.approved_at from enrollment e join account a on a.id=e.account_id left join app_user l on l.id=a.lead_id left join app_user ap on ap.id=e.approver_id where e.campaign_id=$1 order by array_position(array['awaiting','held','approved','launched','declined','cancelled'], e.status), a.name`, [idOf(req)])));
-    app.get('/api/campaigns/:id/sends', async (req) => asStaff(req.user.id, (tx) => tx.rows(`select s.id, s.step, s.status, s.due_at, s.sent_at, s.claimed_at, s.detail, p.name as person, p.email, a.name as account from send s join invitation i on i.id=s.invitation_id join person p on p.id=i.person_id join account a on a.id=i.account_id where i.campaign_id=$1 order by array_position(array['unknown','failed','bounced','sending','scheduled','sent','delivered','cancelled'], s.status), s.due_at desc limit 1000`, [idOf(req)])));
+    app.get('/api/campaigns/:id/eligibility', async (req) => { wide(req); return asStaff(req.user.id, async (tx) => { const c = found(await tx.one('select rule from campaign where id=$1', [idOf(req)]));
+      const es = new Map((await tx.rows('select id, account_id, status from enrollment where campaign_id=$1', [idOf(req)])).map((e) => [e.account_id, e]));
+      return (await C.preview(tx, c.rule)).map((r) => ({ ...r, approvalId: es.get(r.accountId)?.id ?? null, approval: es.get(r.accountId)?.status ?? null }));
+    }); });
+    app.get('/api/campaigns/:id/approvals', async (req) => asStaff(req.user.id, (tx) => tx.rows(`select e.id, e.account_id, a.name as account, l.name as lead, ap.name as approver, e.status, e.cohort, e.decide_by, e.escalation, e.hold_until, e.headsup_at, e.approved_at from enrollment e join account a on a.id=e.account_id left join app_user l on l.id=a.lead_id left join app_user ap on ap.id=e.approver_id where e.campaign_id=$1 order by array_position(array['awaiting','held','approved','launched','declined','cancelled'], e.status), a.name`, [idOf(req)])));
+    app.get('/api/campaigns/:id/sends', async (req) => asStaff(req.user.id, (tx) => tx.rows(`select s.id, s.step, s.status, s.due_at, s.sent_at, s.claimed_at, s.detail, p.name as person, p.email, a.name as account, i.audience from send s join invitation i on i.id=s.invitation_id join person p on p.id=i.person_id join account a on a.id=i.account_id where i.campaign_id=$1 order by array_position(array['unknown','failed','bounced','sending','scheduled','sent','delivered','cancelled'], s.status), s.due_at desc limit 1000`, [idOf(req)])));
     app.post('/api/sends/:id/resolve', async (req) => { wide(req); await resolveUnclear(req.user.id, idOf(req), z.object({ answer: z.enum(['was_sent', 'send_again']) }).parse(req.body).answer); return { ok: true }; });
+    app.post('/api/sends/:id/reschedule', async (req) => {
+      wide(req);
+      const at = new Date(z.object({ at: z.iso.datetime({ offset: true }) }).parse(req.body).at);
+      if (+at < +now() - 60e3) throw new UserError('Choose a time that is not in the past.');
+      if (+at > +now() + 120 * 864e5) throw new UserError('Choose a time in the next 120 days.');
+      return asStaff(req.user.id, async (tx) => {
+        // Only a message that waits can move. A message that left, or that the tool sends now, cannot.
+        if (!(await tx.count(`update send set due_at=$2 where id=$1 and status='scheduled'`, [idOf(req), at]))) throw new UserError('Only a planned message can move to a different time.', 409);
+        await record(tx, me(req), 'send.rescheduled', idOf(req)); return { ok: true };
+      });
+    });
     app.get('/api/campaigns/:id/report', async (req) => asStaff(req.user.id, async (tx) => { found(await tx.one('select 1 from campaign where id=$1', [idOf(req)])); return campaignReport(tx, idOf(req)); }));
     app.get('/api/campaigns/:id/report.csv', async (req, reply) => {
       const csv = await asStaff(req.user.id, async (tx) => { await record(tx, me(req), 'report.exported', idOf(req)); return reportCsv(tx, idOf(req)); });
@@ -277,7 +292,15 @@ export function staffRoutes(root: FastifyInstance) {
         await addJob(tx, 'reward_order', { invitation: idOf(req) }); await record(tx, me(req), 'gift.retried', idOf(req)); return { ok: true };
       });
     });
-    app.get('/api/history', async (req) => { wide(req); return asStaff(req.user.id, (tx) => tx.rows(`select h.id, h.at, h.actor_kind, u.name as actor, h.action, h.entity_id, h.detail from history h left join app_user u on u.id=h.actor_id order by h.id desc limit 500`)); });
+    app.post('/api/gifts/:id/delivered', async (req) => {
+      if (!req.user.can_approve_gifts) throw new UserError('You do not have the gift approval permission.', 403);
+      return asStaff(req.user.id, async (tx) => {
+        // A person saw that the gift arrived, or gave it in a different way.
+        if (!(await tx.count(`update reward set status='delivered', updated_at=$2 where invitation_id=$1 and status in ('sent','failed')`, [idOf(req), now()]))) throw new UserError('Only a gift that was sent, or that failed, can be marked as delivered.', 409);
+        await record(tx, me(req), 'gift.marked_delivered', idOf(req)); return { ok: true };
+      });
+    });
+    app.get('/api/history', async (req) => { wide(req); return asStaff(req.user.id, (tx) => tx.rows(`select h.id, h.at, h.actor_kind, u.name as actor, h.action, h.entity_id, h.detail from history h left join app_user u on u.id=h.actor_id order by h.id desc limit 5000`)); });
 
     // Settings
     app.get('/api/settings', async (req) => {

@@ -67,8 +67,10 @@ export async function runEligibility(campaignId: string, actor: Actor = SYSTEM) 
         [c.id, a.id, r.cohort, r.dueOn, approver, new Date(+now() + policy.approvalDays * 864e5), now()]))!;
       for (const p of await tx.rows(`select p.*, ap.role from account_person ap join person p on p.id=ap.person_id where ap.account_id=$1 and p.deleted_at is null order by p.id`, [a.id])) {
         const why = await exclusionFor(tx, p, c.id, policy.recontactDays);
+        // A campaign with one survey leaves out the people of the other group.
+        const reason = why ?? (noSurvey(c, p.role) ? 'no_survey' : null);
         await tx.rows('insert into enrollment_person(enrollment_id,person_id,audience,included,excluded_reason) values ($1,$2,$3,$4,$5)',
-          [e.id, p.id, p.role, !why && p.role !== 'neither', why]);
+          [e.id, p.id, p.role, !reason && p.role !== 'neither', reason]);
       }
       await record(tx, actor, 'enrollment.created', e.id, { campaign: c.id, account: a.id, cohort: r.cohort });
       if (c.approval_mode === 'per_account')
@@ -81,8 +83,10 @@ export async function runEligibility(campaignId: string, actor: Actor = SYSTEM) 
   });
 }
 
+const noSurvey = (c: { leader_version_id: string | null; user_version_id: string | null }, audience: string | null) => (audience === 'leader' && !c.leader_version_id) || (audience === 'user' && !c.user_version_id);
+
 async function loadDecidable(tx: Tx, enrollmentId: string) {
-  const e = await tx.one(`select e.*, c.policy, c.status as campaign_status, c.owner_id as campaign_owner from enrollment e join campaign c on c.id=e.campaign_id where e.id=$1 for update of e`, [enrollmentId]);
+  const e = await tx.one(`select e.*, c.policy, c.status as campaign_status, c.owner_id as campaign_owner, c.leader_version_id, c.user_version_id from enrollment e join campaign c on c.id=e.campaign_id where e.id=$1 for update of e`, [enrollmentId]);
   if (!e) throw new UserError('This approval does not exist, or you do not have access to it.', 404);
   if (!['awaiting', 'held'].includes(e.status)) throw new UserError('This account already has a final decision.', 409);
   return { ...e, policy: { ...POLICY, ...e.policy } as Policy };
@@ -106,7 +110,7 @@ export async function decide(userId: string, enrollmentId: string, d: Decision) 
       if (!people.length) throw new UserError('Add at least one person to survey, or hold the account.');
       if (people.some((p) => !p.audience)) throw new UserError('Mark each person as a leader, a user or neither before you approve.');
       const note = d.coverageNote?.trim() || null;
-      const lacks = ['leader', 'user'].filter((a) => !people.some((p) => p.audience === a));
+      const lacks = ['leader', 'user'].filter((a) => !noSurvey(e, a) && !people.some((p) => p.audience === a));
       if (lacks.length && !note) throw new UserError(`No ${lacks.join(' and no ')} is on the list. Add one, or write why.`);
       await tx.rows(`update enrollment set status='approved', approved_at=$2, coverage_note=$3, hold_until=null where id=$1`, [e.id, now(), note]);
       await log(null, note, null);
@@ -148,7 +152,9 @@ export async function approveList(userId: string, campaignId: string, note: stri
 export async function markPerson(userId: string, enrollmentId: string, personId: string, audience: 'leader' | 'user' | 'neither') {
   return asStaff(userId, async (tx) => {
     const e = await loadDecidable(tx, enrollmentId);
-    const n = await tx.count(`update enrollment_person set audience=$3, included = (excluded_reason is null and removed_reason is null and $3 <> 'neither') where enrollment_id=$1 and person_id=$2`, [e.id, personId, audience]);
+    // The no_survey reason follows the mark. A different reason stays.
+    const n = await tx.count(`update enrollment_person set audience=$3, excluded_reason = case when excluded_reason is null or excluded_reason='no_survey' then $4::text else excluded_reason end,
+      included = (coalesce(nullif(excluded_reason, 'no_survey'), $4::text) is null and removed_reason is null and $3 <> 'neither') where enrollment_id=$1 and person_id=$2`, [e.id, personId, audience, noSurvey(e, audience) ? 'no_survey' : null]);
     if (!n) throw new UserError('This person is not on the list.', 404);
     await tx.rows(`update account_person set role=$3, marked_by=$4, mark_source='lead' where account_id=$1 and person_id=$2`, [e.account_id, personId, audience, userId]);
     await record(tx, { kind: 'staff', id: userId }, 'person.marked', personId, { enrollment: e.id, audience });
@@ -178,9 +184,9 @@ export async function addPerson(userId: string, enrollmentId: string, p: { email
   });
   // The opt-out list is private, so the system checks it and stores only a code.
   return asSystem(async (tx) => {
-    const c = (await tx.one('select policy from campaign where id=$1', [added.e.campaign_id]))!;
+    const c = (await tx.one('select policy, leader_version_id, user_version_id from campaign where id=$1', [added.e.campaign_id]))!;
     const person = await tx.one('select * from person where id=$1', [added.pid]);
-    const why = await exclusionFor(tx, person, added.e.campaign_id, { ...POLICY, ...c.policy }.recontactDays);
+    const why = (await exclusionFor(tx, person, added.e.campaign_id, { ...POLICY, ...c.policy }.recontactDays)) ?? (noSurvey(c, p.audience) ? 'no_survey' : null);
     await tx.rows(`insert into enrollment_person(enrollment_id,person_id,audience,included,excluded_reason) values ($1,$2,$3,$4,$5) on conflict do nothing`, [enrollmentId, added.pid, p.audience, !why, why]);
     return { personId: added.pid, excluded: why };
   });

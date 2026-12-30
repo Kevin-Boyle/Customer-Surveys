@@ -1,0 +1,32 @@
+/* The question styles. The survey page and the staff preview both load this file, so each rule starts at .question. */
+.question { --q-main: var(--primary, #1f4f82); --q-on: var(--on-primary, #fff); --q-ground: var(--background, #fff); --q-line: color-mix(in srgb, currentColor 55%, var(--q-ground)); --q-soft: color-mix(in srgb, var(--q-main) 9%, var(--q-ground)); display: block; font-size: 1.0625rem; line-height: 1.55; }
+.question .progress { display: flex; align-items: center; gap: 0.75rem; margin: 0 0 1rem; font-size: 0.95rem; max-width: none; }
+.question progress { flex: 1; height: 6px; accent-color: var(--q-main); }
+.question h1 { font-size: clamp(1.3rem, 5vw, 1.7rem); line-height: 1.25; margin: 0 0 1.25rem; text-wrap: balance; }
+.question h1:focus { outline: none; }
+.question .optional { font-weight: 400; font-size: 1rem; }
+.question .hint { margin: 0 0 0.25rem; }
+.question .error { color: #a4161a; font-weight: 600; min-height: 1.6em; margin: 0.75rem 0 0; }
+.question input[type='text'], .question textarea { display: block; width: 100%; font: inherit; color: inherit; background: var(--q-ground); border: 1px solid var(--q-line); border-radius: 6px; padding: 0.7rem 0.8rem; }
+.question .scale { display: grid; gap: 0.4rem; }
+.question .scale.n11 { grid-template-columns: repeat(11, 1fr); } .question .scale.n10 { grid-template-columns: repeat(10, 1fr); } .question .scale.n5 { grid-template-columns: repeat(5, 1fr); }
+.question .scale label { position: relative; display: block; margin: 0; }
+.question .scale input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.question .scale span { display: grid; place-items: center; min-height: 3rem; border: 1px solid var(--q-line); border-radius: 6px; font-weight: 600; }
+.question .scale input:hover + span { background: var(--q-soft); }
+.question .scale input:checked + span { background: var(--q-main); color: var(--q-on); border-color: var(--q-main); }
+.question .scale input:focus-visible + span { outline: 3px solid var(--q-main); outline-offset: 2px; }
+.question .ends { display: flex; justify-content: space-between; gap: 1rem; margin-top: 0.5rem; font-size: 0.95rem; }
+.question .ends span:last-child { text-align: right; }
+.question .choices { display: grid; gap: 0.5rem; }
+.question .choices label { display: flex; gap: 0.75rem; align-items: center; min-height: 3rem; margin: 0; padding: 0.5rem 0.9rem; border: 1px solid var(--q-line); border-radius: 6px; cursor: pointer; font-weight: 400; }
+.question .choices label:has(:checked) { background: var(--q-soft); border-color: var(--q-main); }
+.question .choices input { width: 1.2rem; height: 1.2rem; min-height: 0; margin: 0; padding: 0; accent-color: var(--q-main); flex: none; }
+.question .actions { display: flex; gap: 0.75rem; margin-top: 1.25rem; }
+.question .actions button { font: inherit; font-weight: 600; min-height: 2.9rem; padding: 0.6rem 1.4rem; border-radius: 6px; border: 2px solid var(--q-main); background: var(--q-main); color: var(--q-on); cursor: pointer; }
+.question .actions button.secondary { background: transparent; color: var(--q-main); }
+.question .actions button:disabled { opacity: 0.55; cursor: default; }
+@media (max-width: 560px) {
+  .question .scale.n11 { grid-template-columns: repeat(6, 1fr); } .question .scale.n10 { grid-template-columns: repeat(5, 1fr); }
+  .question .actions button { flex: 1; }
+}

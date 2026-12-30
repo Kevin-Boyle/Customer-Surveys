@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import './runner.css';
 import { isBlank, LIMITS, pathFor, say, SCALE, type AnswerValue, type Answers, type Question, type SurveyDefinition } from '../../shared/survey.ts';
 
 type Props = { survey: SurveyDefinition; start: Answers; save: (id: string, value: AnswerValue | null) => Promise<void>; submit: (answers: Answers) => Promise<void> };
