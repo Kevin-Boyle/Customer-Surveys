@@ -49,8 +49,7 @@ export async function deletePerson(personId: string, actor: Actor) {
 export async function applyRetention() {
   await asSystem(async (tx) => {
     const { retentionMonths } = await setting(tx, 'company');
-    if (!retentionMonths) return;
-    const rows = await tx.rows(`delete from invitation where created_at < $1::timestamptz - make_interval(months => $2) returning id`, [now(), retentionMonths]);
+    const rows = !retentionMonths ? [] : await tx.rows(`delete from invitation where created_at < $1::timestamptz - make_interval(months => $2) returning id`, [now(), retentionMonths]);
     if (rows.length) await record(tx, SYSTEM, 'retention.applied', null, { invitations: rows.length });
     await tx.rows(`delete from captured_mail where created_at < now() - interval '30 days'`);
     await tx.rows(`delete from job where done_at < now() - interval '30 days' and unique_key not like 'submitted:%'`);

@@ -10,7 +10,7 @@ import { giftProvider } from '../providers/gifts.ts';
 import { mailer } from '../providers/email.ts';
 import { slackMessage, slackUserId } from '../providers/slack.ts';
 import { layout } from './mail.ts';
-import { POLICY, runEligibility } from './campaigns.ts';
+import { POLICY, runEligibility, UserError } from './campaigns.ts';
 import { addJob, notify } from './notify.ts';
 import { requestCode } from './respond.ts';
 
@@ -105,7 +105,7 @@ const handlers: Record<string, (p: any, job: Job) => Promise<void>> = {
       if (out.concern !== 'none') await raiseAlert(tx, work.r, { questionId: p.question, kind: 'comment', category: out.concern, quoted: out.evidence });
     });
   },
-  async notice_deliver(p) {
+  async notice_deliver(p, job) {
     const n = await asSystem(async (tx) => ({
       row: await tx.one('select n.*, u.email, u.name, u.slack_user_id, u.active from notice n join app_user u on u.id=n.user_id where n.id=$1', [p.notice]),
       slack: (await setting(tx, 'slack')).enabled ? await readSecret(tx, 'slack_bot_token') : null, brand: await setting(tx, 'brand'), email: await setting(tx, 'email'),
@@ -113,11 +113,13 @@ const handlers: Record<string, (p: any, job: Job) => Promise<void>> = {
     if (!n.row?.active) return;
     const url = config.publicUrl + n.row.path;
     if (n.slack && config.mode === 'live') {
-      const id = n.row.slack_user_id ?? (await slackUserId(n.slack, n.row.email));
-      if (id) {
-        if (!n.row.slack_user_id) await asSystem((tx) => tx.rows('update app_user set slack_user_id=$2 where id=$1', [n.row.user_id, id]));
-        return slackMessage(n.slack, id, { title: n.row.title, url });
-      }
+      try {
+        const id = n.row.slack_user_id ?? (await slackUserId(n.slack, n.row.email));
+        if (id) {
+          if (!n.row.slack_user_id) await asSystem((tx) => tx.rows('update app_user set slack_user_id=$2 where id=$1', [n.row.user_id, id]));
+          return await slackMessage(n.slack, id, { title: n.row.title, url });
+        }
+      } catch (e) { if (job.attempts < 3) throw e; } // After three failures, the person gets an email.
     }
     const { html, text } = layout({ brand: n.brand, body: `${n.row.title}.\n\nSign in to see the details and choose what to do. Opening this link does not change anything.`, button: { label: 'Open Customer Surveys', url } });
     await (await mailer()).send({ sendId: null, to: n.row.email, fromName: 'Customer Surveys', from: n.email.from || 'surveys@demo.invalid', subject: n.row.title.replace(/[\r\n]+/g, ' '), html, text });
@@ -154,7 +156,8 @@ export async function runJobs(limit = 200) {
       await asSystem((tx) => tx.rows('update job set done_at=now(), locked_until=null, last_error=null where id=$1', [job.id]));
       done++;
     } catch (e: any) {
-      const dead = job.attempts >= MAX_ATTEMPTS || e.status === 429 || e.status === 404;
+      // An outside service can also answer 429. That call must run again, so only our own errors stop here.
+      const dead = job.attempts >= MAX_ATTEMPTS || (e instanceof UserError && [404, 429].includes(e.status));
       const wait = Math.min(6 * 3600, 30 * 2 ** job.attempts);
       console.error(JSON.stringify({ level: 'error', msg: 'job failed', job: job.kind, id: job.id, attempt: job.attempts, error: String(e.message).slice(0, 200) }));
       await asSystem((tx) => tx.rows(`update job set locked_until=null, last_error=$2, run_at=$3, failed_at=case when $4 then now() end where id=$1`, [job.id, String(e.message).slice(0, 300), new Date(+now() + wait * 1000), dead]));

@@ -8,7 +8,7 @@ export const DEFAULTS = {
     giftYearlyLimitCents: 10000, privacyUrl: '', postalAddress: '',
     themes: ['Product', 'Reliability', 'Support', 'Onboarding', 'Price', 'Integrations', 'Reporting', 'Account team', 'Other'],
   },
-  email: { provider: 'none' as 'none' | 'ses' | 'smtp', from: '', configurationSet: '', snsTopicArn: '', smtpHost: '', smtpPort: 587, smtpUser: '', dkimSelectors: '' },
+  email: { provider: 'none' as 'none' | 'ses' | 'smtp', from: '', configurationSet: process.env.SES_CONFIGURATION_SET ?? '', snsTopicArn: process.env.SNS_TOPIC_ARN ?? '', smtpHost: '', smtpPort: 587, smtpUser: '', dkimSelectors: '' },
   salesforce: {
     enabled: false, instanceUrl: '', apiVersion: 'v64.0', maxAgeHours: 48,
     fields: { status: 'Type', product: '', region: 'BillingCountry', timezone: '', contactRole: '', contactOptOut: 'HasOptedOutOfEmail' } as Record<string, string>,

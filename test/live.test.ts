@@ -82,3 +82,15 @@ test('company sign-on checks the person, the request and the address', async () 
   claims = { email: 'stranger@co.example', email_verified: true }; expect(await back(await start())).toBe('/?signin=unknown');
   expect((await go({ method: 'POST', url: '/api/auth/setup', payload: { code: 'a-long-setup-code-for-tests', email: 'first@co.example', name: 'F' } })).statusCode).toBe(403);
 });
+test('when Slack fails three times, the person gets an email', async () => {
+  const { runJobs } = await import('../src/server/engine/jobs.ts'), { notify } = await import('../src/server/engine/notify.ts');
+  await asSystem(async (tx) => {
+    await saveSetting(tx, 'slack', { enabled: true }); await saveSecret(tx, 'slack_bot_token', 'x');
+    const u = (await tx.one(`select id from app_user limit 1`))!;
+    await notify(tx, { user: u.id, kind: 'approval', path: '/approvals/1', title: 'Decide on the survey for Northstar', key: 'k1' });
+  });
+  const old = globalThis.fetch; let tries = 0; const before = got.length;
+  globalThis.fetch = (async () => { tries++; return new Response('{"ok":false,"error":"internal_error"}'); }) as typeof fetch;
+  try { for (let i = 0; i < 4; i++) { await runJobs(); await asSystem((tx) => tx.rows(`update job set run_at=now() - interval '1 second' where done_at is null`)); } } finally { globalThis.fetch = old; }
+  expect(tries).toBe(3); expect(got.length).toBe(before + 1); expect(got.at(-1)).toContain('Decide on the survey for Northstar');
+});
