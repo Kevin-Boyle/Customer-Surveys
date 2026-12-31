@@ -50,4 +50,4 @@ node --env-file=.env src/server/main.ts
 
 ## License
 
-No license has been chosen. Until then, nobody has permission to use or copy this code.
+MIT. See [LICENSE](LICENSE).
