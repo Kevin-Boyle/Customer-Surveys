@@ -1,0 +1,45 @@
+:root { --primary: #1f4f82; --on-primary: #fff; --background: #fff; --text: #1d2433; --line: color-mix(in srgb, var(--text) 55%, var(--background)); --soft: color-mix(in srgb, var(--primary) 9%, var(--background)); }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--background); color: var(--text); font: 1.0625rem/1.55 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+header { max-width: 40rem; margin: 0 auto; padding: 1.5rem 1.25rem 0; min-height: 3.5rem; }
+header img { max-height: 2.5rem; max-width: 12rem; }
+main { max-width: 40rem; margin: 0 auto; padding: 1.5rem 1.25rem 4rem; }
+h1 { font-size: clamp(1.4rem, 5vw, 1.8rem); line-height: 1.25; margin: 0.5rem 0 1.25rem; text-wrap: balance; }
+h1:focus { outline: none; }
+h2 { font-size: 1.2rem; margin: 0 0 0.5rem; }
+section { border-top: 1px solid var(--line); margin-top: 2rem; padding-top: 1.5rem; }
+a { color: var(--primary); }
+blockquote { margin: 0 0 1rem; padding: 0.75rem 1rem; background: var(--soft); border-radius: 6px; overflow-wrap: anywhere; }
+button { font: inherit; font-weight: 600; min-height: 2.9rem; padding: 0.6rem 1.4rem; border-radius: 6px; border: 2px solid var(--primary); background: var(--primary); color: var(--on-primary); cursor: pointer; }
+button.secondary { background: transparent; color: var(--primary); }
+button:disabled { opacity: 0.55; cursor: default; }
+:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
+.actions { display: flex; gap: 0.75rem; margin-top: 1.25rem; }
+.actions.wrap { flex-wrap: wrap; }
+.progress { display: flex; align-items: center; gap: 0.75rem; margin: 0; font-size: 0.95rem; }
+progress { flex: 1; height: 6px; accent-color: var(--primary); }
+.optional { font-weight: 400; font-size: 1rem; }
+.hint { margin: 0; }
+.error { color: #a4161a; font-weight: 600; min-height: 1.6em; margin: 0.75rem 0 0; }
+input[type='text'], textarea { width: 100%; font: inherit; color: inherit; background: var(--background); border: 1px solid var(--line); border-radius: 6px; padding: 0.7rem 0.8rem; }
+.field { display: block; font-weight: 600; max-width: 12rem; }
+.field input { margin-top: 0.35rem; letter-spacing: 0.2em; }
+.scale { display: grid; gap: 0.4rem; }
+.scale.n11 { grid-template-columns: repeat(11, 1fr); } .scale.n10 { grid-template-columns: repeat(10, 1fr); } .scale.n5 { grid-template-columns: repeat(5, 1fr); }
+.scale label { position: relative; display: block; }
+.scale input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.scale span { display: grid; place-items: center; min-height: 3rem; border: 1px solid var(--line); border-radius: 6px; font-weight: 600; }
+.scale input:hover + span { background: var(--soft); }
+.scale input:checked + span { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+.scale input:focus-visible + span { outline: 3px solid var(--primary); outline-offset: 2px; }
+.ends { display: flex; justify-content: space-between; gap: 1rem; margin-top: 0.5rem; font-size: 0.95rem; }
+.ends span:last-child { text-align: right; }
+.choices { display: grid; gap: 0.5rem; }
+.choices label { display: flex; gap: 0.75rem; align-items: center; min-height: 3rem; padding: 0.5rem 0.9rem; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+.choices label:has(:checked) { background: var(--soft); border-color: var(--primary); }
+.choices label:has(:disabled) { opacity: 0.6; cursor: default; }
+.choices input { width: 1.2rem; height: 1.2rem; accent-color: var(--primary); flex: none; }
+@media (max-width: 560px) {
+  .scale.n11 { grid-template-columns: repeat(6, 1fr); } .scale.n10 { grid-template-columns: repeat(5, 1fr); }
+  .actions:not(.wrap) button { flex: 1; }
+}

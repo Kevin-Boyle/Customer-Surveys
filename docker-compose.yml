@@ -1,0 +1,26 @@
+# The demo. Run: docker compose up --build
+# Open http://localhost:8080. It uses invented data and cannot send real email.
+services:
+  database:
+    image: postgres:16-alpine
+    environment: { POSTGRES_PASSWORD: demo, POSTGRES_DB: surveys }
+    volumes: [database:/var/lib/postgresql/data]
+    healthcheck: { test: [CMD-SHELL, "pg_isready -U postgres -d surveys -h 127.0.0.1"], interval: 2s, timeout: 3s, retries: 30 }
+  app:
+    build: .
+    depends_on: { database: { condition: service_healthy } }
+    environment:
+      MODE: demo
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
+      DATABASE_URL: postgres://cs_app:demo-app@database:5432/surveys
+      OWNER_DATABASE_URL: postgres://postgres:demo@database:5432/surveys
+      DEMO_RESET_HOURS: ${DEMO_RESET_HOURS:-0}
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-0}
+    # The first start makes a random key and keeps it.
+    command: ["sh", "-c", "[ -s /data/key ] || node -e \"console.log(require('crypto').randomBytes(48).toString('base64'))\" > /data/key; MASTER_KEY=$$(cat /data/key) exec node src/server/main.ts"]
+    volumes: [key:/data]
+    ports: ["8080:8080"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+volumes: { database: {}, key: {} }
